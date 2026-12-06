@@ -18,7 +18,8 @@ from backend.utils.ui import show_bar, sources_list
 def dashboard(catalog, selected, start, end, *, hosted=False):
     st.title("Management Dashboard")
     if not selected:
-        guidance = ("Add workbooks in Report Explorer." if hosted else
+        guidance = ("Shared reports load automatically after the app owner connects private GitHub storage."
+                    if hosted else
                     "Add workbooks in Report Explorer or copy them into data/raw, then refresh the folder.")
         st.info("No dated reports are available for this selection. " + guidance)
         return

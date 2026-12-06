@@ -82,12 +82,15 @@ def report_explorer(catalog, raw_dir, *, hosted=False):
     if errors := st.session_state.pop("workbook_upload_errors", None):
         st.error("Could not save " + ", ".join(errors) + ".")
     if hosted:
-        st.caption("Shared reports come from private storage when configured. Additional uploads last for this session.")
-    with st.expander("Add workbooks", expanded=hosted and not catalog.sources):
-        add_workbooks(raw_dir)
+        st.caption("Shared workbooks load automatically from private GitHub storage.")
+    else:
+        with st.expander("Add workbooks"):
+            add_workbooks(raw_dir)
     available = [source for source in catalog.sources if source.report.worksheets]
     if not available:
-        st.info("Add a workbook to this session." if hosted else "No readable workbooks were discovered in data/raw.")
+        message = ("No shared reports have loaded. The app owner manages the private GitHub connection."
+                   if hosted else "No readable workbooks were discovered in data/raw.")
+        st.info(message)
         return
     pos = st.selectbox("Workbook", range(len(available)), format_func=lambda i: (
         f"{available[i].path.relative_to(raw_dir)} · {available[i].day or 'Undated'} "

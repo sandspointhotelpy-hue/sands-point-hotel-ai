@@ -83,7 +83,7 @@ SANDS_POINT_REPORT_TOKEN = "your-fine-grained-token"
 SANDS_POINT_ACCESS_CODE = "your-long-random-hotel-access-code"
 ```
 
-3. Open the app and enter the hotel access code. The shared workbooks load for each authorized session. Use **Report Explorer → Add workbooks** to select multiple additional reports for your current session.
+3. Open the app and enter the hotel access code. The shared workbooks load automatically for each authorized viewer. To add future reports, commit them to the private report repository. The local Windows app also accepts workbook uploads in Report Explorer.
 
 Enter the token in Streamlit Secrets. The app receives a read-only credential for the separate repository. Keep **Settings → Sharing → Only specific people can view this app** for use with hotel reports. [Streamlit Secrets guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management)
 

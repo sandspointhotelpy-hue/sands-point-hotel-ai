@@ -33,18 +33,12 @@ def main(*, hosted=False):
         report_token, access_code = private_report_settings()
         if report_token or access_code:
             require_private_access(access_code)
-        if st.sidebar.button("Clear session workbooks", width="stretch"):
-            for key in ("private_reports_snapshot", "private_reports_attempted", "private_reports_error",
-                        "hosted_workspace", "business_date_range", "hotel_chat", "hotel_plan",
-                        "explorer_export", "saved_workbooks", "workbook_upload_errors"):
-                st.session_state.pop(key, None)
-            st.session_state["workbook_upload_generation"] = st.session_state.get(
-                "workbook_upload_generation", 0) + 1
         if "hosted_workspace" not in st.session_state:
             st.session_state["hosted_workspace"] = TemporaryDirectory(prefix="sands-point-session-")
         raw_dir = Path(st.session_state["hosted_workspace"].name)
         refresh_private_reports(raw_dir, report_token)
-        st.sidebar.caption("Additional uploads are available in this browser session.")
+        if not report_token:
+            st.sidebar.info("Waiting for the app owner to connect private GitHub report storage.")
     else:
         raw_dir = RAW_DIR
         if st.sidebar.button("Refresh report folder", width="stretch"):
