@@ -32,7 +32,7 @@ Copy-Item -LiteralPath '..\Daily_Sales_Report_2026-09-01.xlsx','..\Room_Revenue_
 
 Drop later exports into **data/raw** and click **Refresh report folder**. The app scans the folder on every Streamlit run and verifies file type by worksheet columns. Keep a **YYYY-MM-DD** date in each filename or label the date **Business Date** or **Report Date** before the worksheet headers within the first 20 rows. Explicit workbook dates take precedence over the filename. Stay dates and file modification dates do not determine the business date.
 
-You can also save a new version through **Report Explorer → Add a workbook**. It stores unchanged bytes under **data/raw/versions/**. Analytics uses one usable workbook per report type and business date. Managed uploads take precedence over loose files, and the most recently modified file wins within each group. Identical file copies are excluded. If identical bytes are assigned conflicting filename dates, the copies require review before being included. Older versions, undated workbooks, and their status remain in the Explorer and Data Quality Center.
+You can also save a new version through **Report Explorer → Add workbooks**. It stores unchanged bytes under **data/raw/versions/**. Analytics uses one usable workbook per report type and business date. Managed uploads take precedence over loose files, and the most recently modified file wins within each group. Identical file copies are excluded. If identical bytes are assigned conflicting filename dates, the copies require review before being included. Older versions, undated workbooks, and their status remain in the Explorer and Data Quality Center.
 
 ## Enable Ollama (optional)
 
@@ -71,7 +71,21 @@ This is a local application. Keep workbook files and downloaded guest informatio
 
 Deploy the GitHub repository from branch **main** with **streamlit_app.py** as the main file and Python **3.11**. Sign in to [Streamlit Community Cloud](https://share.streamlit.io/), connect your GitHub account, and authorize access to the private repository. After deployment, confirm **Only specific people can view this app** under **Settings → Sharing**. [Deployment guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
 
-GitHub contains the application and tests. The Excel workbooks, environment file, downloaded exports, and model stay out of the repository. The hosted dashboard starts empty. Authorized users can add approved workbooks in **Report Explorer** for their current browser session. The hosted app uses Python question matching. The local Windows app continues to load local workbooks and can use local Ollama.
+The application repository contains code and tests. Shared hotel workbooks belong in the separate private **sandspointhotelpy-hue/sands-point-hotel-reports** repository. Add dated Excel reports at its root on **main**. The cloud app includes a **Refresh private reports** button. The local Windows app can use local Ollama.
+
+### Connect the private report repository
+
+1. Create a [fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new) under **sandspointhotelpy-hue**. Choose **Only select repositories**, select **sands-point-hotel-reports**, and set **Repository permissions → Contents** to **Read-only**.
+2. In Streamlit **App settings → Secrets**, add this TOML and save. Use your token and a unique, randomly generated access code of at least 16 characters.
+
+```toml
+SANDS_POINT_REPORT_TOKEN = "your-fine-grained-token"
+SANDS_POINT_ACCESS_CODE = "your-long-random-hotel-access-code"
+```
+
+3. Open the app and enter the hotel access code. The shared workbooks load for each authorized session. Use **Report Explorer → Add workbooks** to select multiple additional reports for your current session.
+
+Enter the token in Streamlit Secrets. The app receives a read-only credential for the separate repository. Keep **Settings → Sharing → Only specific people can view this app** for use with hotel reports. [Streamlit Secrets guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management)
 
 ## Project layout and checks
 

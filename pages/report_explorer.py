@@ -3,6 +3,7 @@
 import pandas as pd
 import streamlit as st
 
+from backend.data.discovery import filename_hint
 from backend.data.ingestion import ERRORS, REPORTS, inspect_report, read_worksheet, save_version
 from backend.exports.report_generator import spreadsheet
 from backend.utils.ui import table
@@ -32,40 +33,58 @@ def filter_rows(frame, search="", column=None, contains="", sort=None, descendin
     return result
 
 
-def add_workbook(raw_dir):
-    key = st.selectbox("Report type", list(REPORTS), format_func=lambda item: REPORTS[item].label)
-    upload = st.file_uploader("Excel workbook", type="xlsx", key=f"add_{key}")
-    if upload is None:
-        return
-    content = upload.getvalue()
-    _, report = inspect_report(content, upload.name, key)
-    if report.error:
-        st.error(report.error)
-        for note in report.notes:
-            st.text(note)
-        return
-    if report.business_date is None:
-        st.warning("Add a YYYY-MM-DD date to the filename or a Business Date field to include this workbook in dated analytics.")
-    st.caption(f"{report.sheet} · {len(report.raw):,} records · {len(report.issues):,} findings")
-    if st.button("Save workbook version", type="primary"):
-        try:
-            save_version(raw_dir, key, upload.name, content)
-        except OSError as exc:
-            st.error(f"Could not save the workbook. {exc}")
-        else:
-            st.session_state["saved_workbook"] = upload.name
+def identify_upload(content, filename):
+    return inspect_report(content, filename, filename_hint(filename))
+
+
+def add_workbooks(raw_dir):
+    generation = st.session_state.get("workbook_upload_generation", 0)
+    uploads = st.file_uploader("Excel workbooks", type="xlsx", accept_multiple_files=True,
+                               key=f"workbook_upload_{generation}")
+    valid = []
+    for upload in uploads:
+        content = upload.getvalue()
+        key, report = identify_upload(content, upload.name)
+        if not key or report.error:
+            st.error(f"{upload.name} · {report.error or 'Unsupported report'}")
+            for note in report.notes:
+                st.text(note)
+            continue
+        if report.business_date is None:
+            st.warning(f"{upload.name} needs a YYYY-MM-DD filename date or a Business Date field for analytics.")
+        st.caption(f"{upload.name} · {REPORTS[key].label} · {len(report.raw):,} records · "
+                   f"{len(report.issues):,} findings")
+        valid.append((key, upload.name, content))
+
+    if valid and st.button(f"Save {len(valid)} workbook" + ("s" if len(valid) != 1 else ""), type="primary"):
+        saved, errors = [], []
+        for key, name, content in valid:
+            try:
+                save_version(raw_dir, key, name, content)
+            except OSError:
+                errors.append(name)
+            else:
+                saved.append(name)
+        if saved:
+            st.session_state["saved_workbooks"] = saved
+            st.session_state["workbook_upload_errors"] = errors
+            st.session_state["workbook_upload_generation"] = generation + 1
+            st.session_state.pop("business_date_range", None)
             st.rerun()
+        if errors:
+            st.error("Could not save " + ", ".join(errors) + ".")
 
 
 def report_explorer(catalog, raw_dir, *, hosted=False):
     st.title("Report Explorer")
-    if saved := st.session_state.pop("saved_workbook", None):
-        st.success(f"Saved {saved} as a new workbook version.")
+    if saved := st.session_state.pop("saved_workbooks", None):
+        st.success("Saved " + ", ".join(saved) + ".")
+    if errors := st.session_state.pop("workbook_upload_errors", None):
+        st.error("Could not save " + ", ".join(errors) + ".")
     if hosted:
-        st.caption("Upload workbooks only if you have permission to process them on this host. "
-                   "Reloading the browser starts a new session.")
-    with st.expander("Add a workbook", expanded=hosted and not catalog.sources):
-        add_workbook(raw_dir)
+        st.caption("Shared reports come from private storage when configured. Additional uploads last for this session.")
+    with st.expander("Add workbooks", expanded=hosted and not catalog.sources):
+        add_workbooks(raw_dir)
     available = [source for source in catalog.sources if source.report.worksheets]
     if not available:
         st.info("Add a workbook to this session." if hosted else "No readable workbooks were discovered in data/raw.")

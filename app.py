@@ -7,6 +7,9 @@ import streamlit as st
 
 from backend.data.discovery import discover
 from backend.data.ingestion import inspect_report
+from backend.utils.private_reports import (
+    private_report_settings, refresh_private_reports, require_private_access,
+)
 from pages.ai_assistant import ai_assistant
 from pages.dashboard import dashboard
 from pages.data_quality import data_quality
@@ -27,14 +30,21 @@ def main(*, hosted=False):
     st.set_page_config(page_title="Sands Point Hotel | Management Intelligence", layout="wide")
     st.sidebar.title("Sands Point Hotel")
     if hosted:
+        report_token, access_code = private_report_settings()
+        if report_token or access_code:
+            require_private_access(access_code)
         if st.sidebar.button("Clear session workbooks", width="stretch"):
-            for key in ("hosted_workspace", "business_date_range", "hotel_chat", "hotel_plan",
-                        "explorer_export", "saved_workbook"):
+            for key in ("private_reports_snapshot", "private_reports_attempted", "private_reports_error",
+                        "hosted_workspace", "business_date_range", "hotel_chat", "hotel_plan",
+                        "explorer_export", "saved_workbooks", "workbook_upload_errors"):
                 st.session_state.pop(key, None)
+            st.session_state["workbook_upload_generation"] = st.session_state.get(
+                "workbook_upload_generation", 0) + 1
         if "hosted_workspace" not in st.session_state:
             st.session_state["hosted_workspace"] = TemporaryDirectory(prefix="sands-point-session-")
         raw_dir = Path(st.session_state["hosted_workspace"].name)
-        st.sidebar.caption("Workbook uploads are available in this browser session.")
+        refresh_private_reports(raw_dir, report_token)
+        st.sidebar.caption("Additional uploads are available in this browser session.")
     else:
         raw_dir = RAW_DIR
         if st.sidebar.button("Refresh report folder", width="stretch"):
@@ -59,7 +69,7 @@ def main(*, hosted=False):
             st.sidebar.caption("Choose an end date to expand the range.")
     else:
         st.sidebar.caption("No business dates are available.")
-    location = "in this session" if hosted else "in data/raw"
+    location = "available" if hosted else "in data/raw"
     st.sidebar.caption(f"{len(catalog.sources):,} workbooks {location}")
     default_day = max((source.day for source in selected), default=end)
     pages = [
