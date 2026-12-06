@@ -1,9 +1,9 @@
-"""Create in-memory CSV, Excel, text, and PDF exports."""
+"""Create in-memory spreadsheets, briefings, visual bundles, and downloads."""
 
 from collections import defaultdict
-from datetime import datetime
 from io import BytesIO
 from xml.sax.saxutils import escape
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from openpyxl import Workbook
 import pandas as pd
@@ -99,4 +99,45 @@ def briefing_pdf(blocks):
     document = SimpleDocTemplate(target, title="Sands Point Hotel - Executive Briefing",
                                  leftMargin=0.72 * inch, rightMargin=0.72 * inch)
     document.build(elements)
+    return target.getvalue()
+
+def visuals_html(charts, start, end):
+    sections = []
+    for index, chart in enumerate(charts):
+        figure = chart.figure.to_html(full_html=False, include_plotlyjs=index == 0,
+                                      config={"displaylogo": False, "responsive": True})
+        caption = f"<p>{escape(chart.caption)}</p>" if chart.caption else ""
+        sections.append(f"<section><h2>{escape(chart.title)}</h2>{caption}{figure}</section>")
+    business_dates = str(start) if start == end else f"{start} to {end}"
+    document = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sands Point Hotel | Dashboard Visuals</title>
+<style>
+body {{ max-width: 940px; margin: 36px auto; padding: 0 20px; color: #172f38;
+        font-family: system-ui, sans-serif; background: #f4f7f7; }}
+section {{ margin: 24px 0; padding: 18px; border: 1px solid #dbe5e5;
+           border-radius: 10px; background: white; break-inside: avoid; }}
+h1, h2 {{ margin: 0 0 8px; }}
+p {{ margin: 0 0 12px; color: #48616a; }}
+@media print {{ body {{ margin: 0; padding: 0; background: white; }} }}
+</style>
+</head>
+<body>
+<h1>Sands Point Hotel | Dashboard Visuals</h1>
+<p>Business dates · {escape(business_dates)}</p>
+{''.join(sections)}
+</body>
+</html>
+"""
+    return document.encode("utf-8")
+
+
+def export_zip(files):
+    target = BytesIO()
+    with ZipFile(target, "w", compression=ZIP_DEFLATED) as archive:
+        for filename, data in files:
+            archive.writestr(filename, data)
     return target.getvalue()

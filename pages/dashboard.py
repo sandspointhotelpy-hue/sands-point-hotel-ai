@@ -1,18 +1,15 @@
 """Executive dashboard for the selected business dates."""
 
-import pandas as pd
 import streamlit as st
 
 from backend.analytics.metrics import (
-    amount_by, distinct_reservations, in_house_count, latest, report_amount,
-    room_type_amounts, sales_rows, status_counts, trend,
+    distinct_reservations, in_house_count, latest, report_amount, sales_rows,
 )
-from backend.analytics.query_engine import metric_table
-from backend.analytics.visualizations import history
+from backend.analytics.visualizations import dashboard_charts
 from backend.data.discovery import coverage
 from backend.data.ingestion import REPORTS
 from backend.utils.helpers import money
-from backend.utils.ui import show_bar, sources_list
+from backend.utils.ui import sources_list
 
 
 def dashboard(catalog, selected, start, end, *, hosted=False):
@@ -51,39 +48,21 @@ def dashboard(catalog, selected, start, end, *, hosted=False):
                "An occupancy rate requires a confirmed room inventory.")
     sources_list(selected)
 
-    for column, field, title in zip(st.columns(2), ("Category Name", "POS Point"),
-                                    ("Sales by Category", "Sales by POS Point")):
-        with column:
-            show_bar(title, metric_table(amount_by(sales, field, "Shift Total"), field, "Shift Total"),
-                     field, "Shift Total", "sales")
-    room_types, statuses = st.columns(2)
-    with room_types:
-        show_bar("Room Revenue by Room Type", metric_table(room_type_amounts(room_source),
-                                                           "Room Type", "Reported Amount"),
-                 "Room Type", "Reported Amount", "rooms")
-    with statuses:
-        values = (status_counts(room_source.report, "Res Status", "Res") if room_source
-                  else pd.Series(dtype="int64"))
-        show_bar("Reservation Status", metric_table(values, "Status", "Distinct IDs"),
-                 "Status", "Distinct IDs", "rooms")
-    values = status_counts(occupancy.report, "Status") if occupancy else pd.Series(dtype="int64")
-    show_bar("Occupancy Status", metric_table(values, "Status", "Records"),
-             "Status", "Records", "occupancy")
 
-    st.subheader("Historical Trends")
-    if len({source.day for source in selected}) < 2:
-        st.caption("Add a second observed business date to view historical trends.")
-        return
-    days = sorted({source.day for source in selected})
-    series = []
-    for key, label in (("sales", "POS Shift Total"), ("rooms", "Reported Room Amount"),
-                       ("occupancy", "Rooms Marked In House")):
-        data = trend(selected, key)
-        if not data.empty and data["Value"].notna().any():
-            aligned = data.set_index("Business date").reindex(days).rename_axis("Business date").reset_index()
-            series.append((key, label, aligned))
-    if series:
-        st.plotly_chart(history(series), width="stretch")
-        st.caption("Each point represents a single workbook date. Gaps on observed dates indicate unavailable values.")
+    charts = dashboard_charts(selected, sales, room_source, occupancy)
+    for pair in (charts[:2], charts[2:4]):
+        for column, chart in zip(st.columns(2), pair):
+            with column:
+                show_chart(chart)
+    for chart in charts[4:]:
+        show_chart(chart)
+
+
+def show_chart(chart):
+    st.subheader(chart.title)
+    if chart.figure is None:
+        st.caption(chart.caption or "Verified data is unavailable for this chart.")
     else:
-        st.caption("The selected reports have no verified trend values.")
+        st.plotly_chart(chart.figure, width="stretch", key=f"dashboard_chart_{chart.title}")
+        if chart.caption:
+            st.caption(chart.caption)

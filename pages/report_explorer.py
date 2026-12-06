@@ -125,6 +125,5 @@ def report_explorer(catalog, raw_dir, *, hosted=False):
         st.info("No records match the current search and filters.")
     else:
         table(export)
-    st.session_state["explorer_export"] = (export, source)
     st.download_button("Download filtered Excel", spreadsheet(export, [source]),
                        file_name="sands-point-filtered.xlsx", mime=EXCEL_MIME)

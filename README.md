@@ -55,7 +55,7 @@ The app checks local availability with **/api/tags** and calls **/api/chat** for
 - **Report Explorer** browses workbooks and their worksheets. Search all fields, apply a column text filter, choose a sort order, and download the resulting rows as Excel.
 - **Data Quality Center** shows workbook and schema issues, missing report types on observed business dates, and Excel-row findings for missing values, duplicate records, date and number errors, and conflicts.
 - **Management Insights** shows leading categories and room types and review items. The daily change rule flags verified changes of 20% or more between consecutive calendar dates when the prior value is positive.
-- **Reports and Exports** downloads a PDF management summary, a plain-text executive briefing, the latest filtered Excel dataset, and the latest assistant result as CSV.
+- **Reports and Exports** lets you select a PDF or plain-text executive briefing and specific dashboard charts. Charts open together in an interactive HTML file. Selecting multiple file types bundles them in one ZIP.
 
 ### Metric definitions
 

@@ -7,9 +7,11 @@ from shutil import copy2
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
+from zipfile import ZipFile
 
 from openpyxl import load_workbook
 import pandas as pd
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from backend.agents.management_agent import respond
@@ -213,6 +215,51 @@ class ActualWorkbookTests(unittest.TestCase):
         blocks = briefing(self.catalog.select(DAY, DAY), DAY, DAY)
         self.assertTrue(briefing_pdf(blocks).startswith(b"%PDF"))
         self.assertIn(self.sales_display.encode(), briefing_text(blocks))
+
+    def test_download_menu_packages_only_selected_items(self):
+        screen = """from datetime import date
+from pathlib import Path
+from backend.data.discovery import discover
+from pages.reports_exports import reports_exports
+from streamlit import session_state
+
+day = session_state["test_day"]
+catalog = discover(Path(session_state["test_raw"]))
+reports_exports(catalog.select(day, day), day, day)
+"""
+        app = AppTest.from_string(screen, default_timeout=20)
+        app.session_state["test_day"] = DAY
+        app.session_state["test_raw"] = str(RAW)
+        with patch("pages.reports_exports.st.download_button", wraps=st.download_button) as download:
+            app.run()
+            self.assertFalse(app.exception)
+            self.assertFalse(app.dataframe)
+            self.assertTrue(download.call_args.kwargs["disabled"])
+            self.assertTrue(app.checkbox(key="export_chart_Historical Trends").proto.disabled)
+
+            app.checkbox(key="export_chart_Sales by Category").check().run()
+            self.assertFalse(app.exception)
+            _, html, filename, mime = download.call_args.args
+            self.assertEqual(mime, "text/html")
+            self.assertTrue(filename.endswith(".html"))
+            self.assertIn(b"<h2>Sales by Category</h2>", html)
+            self.assertNotIn(b"<h2>Occupancy Status</h2>", html)
+
+            app.checkbox(key="export_briefing_pdf").check()
+            app.checkbox(key="export_chart_Occupancy Status").check().run()
+            self.assertFalse(app.exception)
+            _, payload, filename, mime = download.call_args.args
+            self.assertEqual(mime, "application/zip")
+            self.assertTrue(filename.endswith(".zip"))
+            with ZipFile(BytesIO(payload)) as archive:
+                pdf = f"sands-point-briefing-{DAY}.pdf"
+                visuals = f"sands-point-visuals-{DAY}.html"
+                self.assertEqual(archive.namelist(), [pdf, visuals])
+                self.assertTrue(archive.read(pdf).startswith(b"%PDF"))
+                charts = archive.read(visuals)
+                self.assertIn(b"<h2>Sales by Category</h2>", charts)
+                self.assertIn(b"<h2>Occupancy Status</h2>", charts)
+                self.assertNotIn(b"<h2>Room Revenue by Room Type</h2>", charts)
 
     def test_dashboard_streamlit(self):
         app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=20).run()
